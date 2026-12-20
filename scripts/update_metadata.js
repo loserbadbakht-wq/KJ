@@ -1,3 +1,4 @@
+
 const fs = require('fs');
 const path = require('path');
 const jsmediatags = require('jsmediatags');
@@ -24,7 +25,7 @@ function getLocalMetadata(filePath) {
 async function getRemoteMetadata(url) {
     // Ensure the URL is formatted with the proxy
     const fetchUrl = url.startsWith(PROXY_URL) ? url : PROXY_URL + url;
-    
+
     const res = await fetch(fetchUrl);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const arrayBuffer = await res.arrayBuffer();
@@ -74,16 +75,16 @@ async function processPlaylist(playlistPath) {
     for (let i = 0; i < songs.length; i++) {
         let song = songs[i];
         let url = typeof song === 'string' ? song : song.url;
-        
+
         // Skip if no URL
         if (!url) continue;
 
         // If the song is a string, or is missing title/artist/cover, fetch it.
         if (typeof song === 'string' || !song.title || !song.cover || !song.artist) {
             console.log(`Fetching metadata for: ${url}`);
-            
+
             let meta = { title: 'Untitled', artist: 'Unknown Artist', cover: '' };
-            
+
             try {
                 if (url.startsWith('http')) {
                     const tags = await getRemoteMetadata(url);
@@ -109,8 +110,14 @@ async function processPlaylist(playlistPath) {
                 meta.title = filename || meta.title;
             }
 
-            // Update the song object in the array
-            songs[i] = { url, ...meta };
+            // Update the song object with cover immediately after url
+            songs[i] = {
+                url,
+                cover: meta.cover,
+                title: meta.title,
+                artist: meta.artist
+            };
+
             changed = true;
         }
     }
