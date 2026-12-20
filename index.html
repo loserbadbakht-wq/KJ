@@ -634,6 +634,11 @@
             function escapeHtml(str) {
                 return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
             }
+            function encodeUrl(url) {
+                if (typeof url !== 'string') return url;
+                if (/^https?:\/\//i.test(url)) return url.replace(/,/g, '%2C');
+                return url;
+            }
             function setFeedback(iconClass, message, type) {
                 feedbackEl.classList.remove('correct', 'wrong', 'done');
                 const iconSpan = feedbackEl.querySelector('.icon');
@@ -1264,7 +1269,7 @@
                 musicTitle.textContent = song.title;
                 musicArtist.textContent = song.artist;
                 if (song.cover) {
-                    musicCover.src = song.cover;
+                    musicCover.src = encodeUrl(song.cover);
                     musicCover.style.display = '';
                 } else {
                     musicCover.removeAttribute('src');
@@ -1294,7 +1299,7 @@
                     const isActive = i === currentPlaylistIndex;
                     const name = p.name || p.file.replace(/\.json$/i, '');
                     let coverHtml = '<i class="fas fa-music"></i>';
-                    if (p._cover) coverHtml = '<img src="' + escapeHtml(p._cover) + '" alt="" />';
+                    if (p._cover) coverHtml = '<img src="' + escapeHtml(encodeUrl(p._cover)) + '" alt="" />';
                     html +=
                         '<button type="button" class="music-playlist-item' + (isActive ? ' active' : '') + '" data-index="' + i + '">' +
                             '<div class="music-playlist-cover" id="playlistCover_' + i + '">' + coverHtml + '</div>' +
@@ -1353,7 +1358,7 @@
                     btn.dataset.index = i;
 
                     let coverHtml = '<i class="fas fa-music"></i>';
-                    if (song.cover) coverHtml = '<img src="' + escapeHtml(song.cover) + '" alt="" />';
+                    if (song.cover) coverHtml = '<img src="' + escapeHtml(encodeUrl(song.cover)) + '" alt="" />';
 
                     btn.innerHTML =
                         '<div class="music-track-cover">' + coverHtml + '</div>' +
@@ -1386,10 +1391,11 @@
                 }
 
                 // Build via DOM API so the URL is never HTML-parsed.
-                // Commas, &, ?, #, quotes, data-URLs, etc. are preserved exactly.
+                // encodeUrl() percent-encodes commas, which Video.js v10
+                // otherwise treats as media-source separators.
                 const audioEl = document.createElement('audio');
                 audioEl.setAttribute('preload', 'metadata');
-                audioEl.setAttribute('src', url);
+                audioEl.setAttribute('src', encodeUrl(url));
 
                 const skinEl = document.createElement('audio-skin');
                 skinEl.appendChild(audioEl);
@@ -1434,7 +1440,7 @@
                             if (!cover) return;
                             const coverEl = document.getElementById('playlistCover_' + i);
                             if (coverEl && !coverEl.querySelector('img')) {
-                                coverEl.innerHTML = '<img src="' + escapeHtml(cover) + '" alt="" />';
+                                coverEl.innerHTML = '<img src="' + escapeHtml(encodeUrl(cover)) + '" alt="" />';
                             }
                         });
                     }
