@@ -1390,12 +1390,14 @@
                     return null;
                 }
 
-                // Build via DOM API so the URL is never HTML-parsed.
-                // encodeUrl() percent-encodes commas, which Video.js v10
-                // otherwise treats as media-source separators.
+                // 关键修复：不把 URL 放在 <audio> 的 src 属性上（Video.js v10
+                // 会把 src 中的逗号当作多源分隔符）。改用 <source> 子元素。
                 const audioEl = document.createElement('audio');
                 audioEl.setAttribute('preload', 'metadata');
-                audioEl.setAttribute('src', encodeUrl(url));
+
+                const sourceEl = document.createElement('source');
+                sourceEl.setAttribute('src', encodeUrl(url));
+                audioEl.appendChild(sourceEl);
 
                 const skinEl = document.createElement('audio-skin');
                 skinEl.appendChild(audioEl);
