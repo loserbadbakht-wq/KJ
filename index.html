@@ -126,13 +126,13 @@
 
         /* ─── SONG SECTION ─── */
         .music-song { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
-        
+
         .music-now-playing { display: flex; align-items: center; gap: 12px; min-height: 56px; position: relative; z-index: 20; }
         .music-cover { width: 56px; height: 56px; border-radius: var(--radius-sm); background: var(--bg-input); object-fit: cover; flex-shrink: 0; border: 1px solid var(--border); display: block; }
         .music-info { flex: 1; min-width: 0; }
         .music-title { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
         .music-artist { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        
+
         .music-track-list-btn {
             width: 26px; height: 26px; border-radius: 50%; background: transparent;
             border: 1px solid var(--border); color: var(--text-muted); cursor: pointer;
@@ -166,11 +166,11 @@
         }
         .music-track-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .music-track-item.active .music-track-cover { border-color: rgba(0, 212, 255, 0.4); }
-        
+
         .music-track-info { flex: 1; min-width: 0; }
         .music-track-name { font-size: 12px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
         .music-track-artist { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        
+
         .music-track-item.active .music-track-name { color: var(--primary); font-weight: 600; }
         .music-track-item.active .music-track-artist { color: var(--primary-hover); }
 
@@ -582,7 +582,7 @@
             const musicCover = document.getElementById('musicCover');
             const musicTitle = document.getElementById('musicTitle');
             const musicArtist = document.getElementById('musicArtist');
-            
+
             const musicTrackListBtn = document.getElementById('musicTrackListBtn');
             const musicTrackMenu = document.getElementById('musicTrackMenu');
 
@@ -1294,7 +1294,7 @@
                     const isActive = i === currentPlaylistIndex;
                     const name = p.name || p.file.replace(/\.json$/i, '');
                     let coverHtml = '<i class="fas fa-music"></i>';
-                    if (p._cover) coverHtml = '<img src="' + p._cover.replace(/"/g, '&quot;') + '" alt="" />';
+                    if (p._cover) coverHtml = '<img src="' + escapeHtml(p._cover) + '" alt="" />';
                     html +=
                         '<button type="button" class="music-playlist-item' + (isActive ? ' active' : '') + '" data-index="' + i + '">' +
                             '<div class="music-playlist-cover" id="playlistCover_' + i + '">' + coverHtml + '</div>' +
@@ -1351,11 +1351,11 @@
                     btn.type = 'button';
                     btn.className = 'music-track-item' + (isActive ? ' active' : '');
                     btn.dataset.index = i;
-                    
-                    let coverHtml = '<i class="fas fa-music"></i>';
-                    if (song.cover) coverHtml = '<img src="' + song.cover.replace(/"/g, '&quot;') + '" alt="" />';
 
-                    btn.innerHTML = 
+                    let coverHtml = '<i class="fas fa-music"></i>';
+                    if (song.cover) coverHtml = '<img src="' + escapeHtml(song.cover) + '" alt="" />';
+
+                    btn.innerHTML =
                         '<div class="music-track-cover">' + coverHtml + '</div>' +
                         '<div class="music-track-info">' +
                             '<div class="music-track-name">' + escapeHtml(song.title) + '</div>' +
@@ -1384,8 +1384,22 @@
                     musicAudioEl = null;
                     return null;
                 }
-                musicPlayerSlot.innerHTML =
-                    '<audio-player><audio-skin><audio src="' + url.replace(/"/g, '&quot;') + '" preload="metadata"></audio></audio-skin></audio-player>';
+
+                // Build via DOM API so the URL is never HTML-parsed.
+                // Commas, &, ?, #, quotes, data-URLs, etc. are preserved exactly.
+                const audioEl = document.createElement('audio');
+                audioEl.setAttribute('preload', 'metadata');
+                audioEl.setAttribute('src', url);
+
+                const skinEl = document.createElement('audio-skin');
+                skinEl.appendChild(audioEl);
+
+                const playerEl = document.createElement('audio-player');
+                playerEl.appendChild(skinEl);
+
+                musicPlayerSlot.innerHTML = '';
+                musicPlayerSlot.appendChild(playerEl);
+
                 musicAudioEl = musicPlayerSlot.querySelector('audio');
                 if (!musicAudioEl) return null;
 
@@ -1413,14 +1427,14 @@
                     if (MUSIC_PLAYLISTS.length === 0) throw new Error('No playlists in manifest');
 
                     renderPlaylistMenu();
-                    
+
                     // Pre-fetch covers for all playlists
                     for (let i = 0; i < MUSIC_PLAYLISTS.length; i++) {
                         fetchPlaylistCover(i).then(function(cover) {
                             if (!cover) return;
                             const coverEl = document.getElementById('playlistCover_' + i);
                             if (coverEl && !coverEl.querySelector('img')) {
-                                coverEl.innerHTML = '<img src="' + cover.replace(/"/g, '&quot;') + '" alt="" />';
+                                coverEl.innerHTML = '<img src="' + escapeHtml(cover) + '" alt="" />';
                             }
                         });
                     }
