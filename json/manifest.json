@@ -2,6 +2,6 @@
   "files": [
     { "file": "questions.json", "category": "Arabic" },
     { "file": "japanese.json",  "category": "Japanese" },
-    { "file": "arabi7.json", "category": "Arabic" 
+    { "file": "arabi7.json", "category": "Arabic" }
   ]
 }
