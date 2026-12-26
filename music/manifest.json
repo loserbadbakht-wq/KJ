@@ -1,5 +1,6 @@
 {
   "playlists": [
-    { "name": "Virtual Singers", "file": "vocaloid.json" }
+    { "name": "Virtual Singers", "file": "vocaloid.json" },
+    { "name": "Zelda: btw OST", "file": "botw.json" }
   ]
 }
