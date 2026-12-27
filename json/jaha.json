@@ -1,0 +1,58 @@
+{
+  "language": "ar",
+  "title": "جا ها در عربی",
+  "questions": [
+    {
+      "question": "أمام",
+      "answer": "(جلو، مقابل)"
+    },
+    {
+      "question": "خَلفَ، وَراء",
+      "answer": "(پشت، پشت سر)"
+    },
+    {
+      "question": "تَحتَ",
+      "answer": "(زیر)"
+    },
+    {
+      "question": "فَوقَ",
+      "answer": "(بالای)"
+    },
+    {
+      "question": "عَلَی",
+      "answer": "(بر، روی)"
+    },
+    {
+      "question": "عِندَ",
+      "answer": "(نزد، پیش)"
+    },
+    {
+      "question": "جَنبَ",
+      "answer": "(کنار)"
+    },
+    {
+      "question": "فی",
+      "answer": "(در، داخل)"
+    },
+    {
+      "question": "بَینَ",
+      "answer": "(بین)"
+    },
+    {
+      "question": "عَلَی الیمین",
+      "answer": "(سمت راست)"
+    },
+    {
+      "question": "عَلَی الیسار",
+      "answer": "(سمت چپ)"
+    },
+    {
+      "question": "هُنا",
+      "answer": "(اینجا)"
+    },
+    {
+      "question": "هُناکَ",
+      "answer": "(آنجا)"
+    }
+  ]
+}
