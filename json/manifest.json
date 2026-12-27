@@ -3,6 +3,8 @@
     { "file": "questions.json", "category": "Arabic" },
     { "file": "japanese.json",  "category": "Japanese" },
     { "file": "arabi7.json", "category": "Arabic" },
-    { "file": "7.json", "category": "Arabic" }
+    { "file": "7.json", "category": "Arabic" },
+    { "file": "jaha.json", "category": "Arabic" },
+    { "file": "numbers.json", "category": "Arabic" }
   ]
 }
