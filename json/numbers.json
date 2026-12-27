@@ -1,0 +1,54 @@
+{
+  "language": "ar",
+  "title": "اعداد عربی",
+  "questions": [
+    {
+      "question": "۱",
+      "answer": "(واحد)"
+    },
+    {
+      "question": "۲",
+      "answer": "(اثنان)"
+    },
+    {
+      "question": "۳",
+      "answer": "(ثلاثة)"
+    },
+    {
+      "question": "۴",
+      "answer": "(أربعة)"
+    },
+    {
+      "question": "۵",
+      "answer": "(خمسة)"
+    },
+    {
+      "question": "۶",
+      "answer": "(ستّة)"
+    },
+    {
+      "question": "۷",
+      "answer": "(سبعة)"
+    },
+    {
+      "question": "۸",
+      "answer": "(ثمانیة)"
+    },
+    {
+      "question": "۹",
+      "answer": "(تسعة)"
+    },
+    {
+      "question": "۱۰",
+      "answer": "(عشرة)"
+    },
+    {
+      "question": "۱۱",
+      "answer": "(أحد عشر)"
+    },
+    {
+      "question": "۱۲",
+      "answer": "(اثنا عشر)"
+    }
+  ]
+}
