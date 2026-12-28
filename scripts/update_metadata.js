@@ -1,151 +1,200 @@
-
 const fs = require('fs');
 const path = require('path');
 const jsmediatags = require('jsmediatags');
 
-// Polyfill fetch for Node environments older than 18
+// Polyfill fetch for Node environments older than 18.
 const fetch = global.fetch || require('node-fetch');
 
 const MUSIC_DIR = path.join(__dirname, '..', 'music');
 const MANIFEST_FILE = path.join(MUSIC_DIR, 'manifest.json');
-
 const PROXY_URL = 'https://prox.loserbadbakht.workers.dev/';
 
-// Helper to get metadata from local file
 function getLocalMetadata(filePath) {
     return new Promise((resolve, reject) => {
         jsmediatags.read(filePath, {
             onSuccess: (tag) => resolve(tag.tags),
-            onError: (error) => reject(error)
+            onError: reject
         });
     });
 }
 
-// Helper to get metadata from remote URL (using Proxy to bypass CORS)
 async function getRemoteMetadata(url) {
-    // Ensure the URL is formatted with the proxy
     const fetchUrl = url.startsWith(PROXY_URL) ? url : PROXY_URL + url;
-
     const res = await fetch(fetchUrl);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const arrayBuffer = await res.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+
+    if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+    }
+
+    const buffer = Buffer.from(await res.arrayBuffer());
 
     return new Promise((resolve, reject) => {
         jsmediatags.read(buffer, {
             onSuccess: (tag) => resolve(tag.tags),
-            onError: (error) => reject(error)
+            onError: reject
         });
     });
 }
 
-// Convert picture data to base64 data URL
-function pictureToDataUrl(picture) {
-    if (!picture || !picture.data) return '';
-    try {
-        const data = picture.data;
-        const len = data.length;
-        let binary = '';
-        const chunkSize = 0x8000;
-        for (let i = 0; i < len; i += chunkSize) {
-            const chunk = data.subarray ? data.subarray(i, i + chunkSize) : data.slice(i, i + chunkSize);
-            binary += String.fromCharCode.apply(null, chunk);
-        }
-        const base64 = Buffer.from(binary, 'binary').toString('base64');
-        const format = ((picture.format || 'image/jpeg').split(' ')[0] || 'image/jpeg').toLowerCase();
-        return 'data:' + format + ';base64,' + base64;
-    } catch (e) {
-        console.warn('Failed to convert picture:', e.message);
-        return '';
-    }
+// Use the song URL as the cover URL, replacing its file extension with .png.
+function coverUrlFromSongUrl(url) {
+    if (typeof url !== 'string' || !url) return '';
+
+    // Keep query strings and URL fragments intact.
+    return url.replace(/\.[^/.?#]+(?=([?#]|$))/, '.png');
+}
+
+function getSongUrl(song) {
+    return typeof song === 'string' ? song : song && song.url;
+}
+
+function getPlaylistName(data, filename) {
+    return data.title || path.basename(filename, '.json');
 }
 
 async function processPlaylist(playlistPath) {
     let data;
+
     try {
         data = JSON.parse(fs.readFileSync(playlistPath, 'utf8'));
-    } catch (e) {
-        console.warn(`Skipping ${playlistPath}: invalid JSON`);
-        return false;
+    } catch (error) {
+        console.warn(`Skipping ${playlistPath}: invalid JSON (${error.message})`);
+        return null;
+    }
+
+    if (!Array.isArray(data.songs)) {
+        console.warn(`Skipping ${playlistPath}: "songs" must be an array.`);
+        return null;
     }
 
     let changed = false;
-    const songs = data.songs || [];
 
-    for (let i = 0; i < songs.length; i++) {
-        let song = songs[i];
-        let url = typeof song === 'string' ? song : song.url;
+    for (let i = 0; i < data.songs.length; i++) {
+        let song = data.songs[i];
+        const url = getSongUrl(song);
 
-        // Skip if no URL
         if (!url) continue;
 
-        // If the song is a string, or is missing title/artist/cover, fetch it.
-        if (typeof song === 'string' || !song.title || !song.cover || !song.artist) {
+        const needsMetadata =
+            typeof song === 'string' ||
+            !song.title ||
+            !song.artist;
+
+        if (needsMetadata) {
             console.log(`Fetching metadata for: ${url}`);
 
-            let meta = { title: 'Untitled', artist: 'Unknown Artist', cover: '' };
+            const meta = {
+                title: 'Untitled',
+                artist: 'Unknown Artist'
+            };
 
             try {
-                if (url.startsWith('http')) {
+                if (/^https?:\/\//i.test(url)) {
                     const tags = await getRemoteMetadata(url);
                     meta.title = tags.title || meta.title;
                     meta.artist = tags.artist || meta.artist;
-                    meta.cover = pictureToDataUrl(tags.picture);
                 } else {
-                    // Assume it's a local file relative to the music folder
-                    const localPath = path.join(MUSIC_DIR, url.replace(/^\//, ''));
+                    const localPath = path.join(MUSIC_DIR, url.replace(/^\/+/, ''));
+
                     if (fs.existsSync(localPath)) {
                         const tags = await getLocalMetadata(localPath);
                         meta.title = tags.title || meta.title;
                         meta.artist = tags.artist || meta.artist;
-                        meta.cover = pictureToDataUrl(tags.picture);
                     } else {
                         console.warn(`Local file not found: ${localPath}`);
                     }
                 }
-            } catch (err) {
-                console.warn(`Could not read tags for ${url}: ${err.type || err.message}`);
-                // If tag reading fails, fallback to filename parsing
-                const filename = url.split('/').pop().replace(/\.[^/.]+$/, "").replace(/_/g, ' ');
-                meta.title = filename || meta.title;
+            } catch (error) {
+                console.warn(`Could not read tags for ${url}: ${error.type || error.message}`);
+
+                const filename = decodeURIComponent(url.split('/').pop().split(/[?#]/)[0]);
+                meta.title = filename.replace(/\.[^/.]+$/, '').replace(/_/g, ' ') || meta.title;
             }
 
-            // Update the song object with cover immediately after url
-            songs[i] = {
-                url,
-                cover: meta.cover,
-                title: meta.title,
-                artist: meta.artist
-            };
+            song = typeof song === 'string' ? { url } : { ...song };
+            song.title = song.title || meta.title;
+            song.artist = song.artist || meta.artist;
+        } else {
+            song = { ...song };
+        }
 
+        const cover = coverUrlFromSongUrl(url);
+
+        if (song.cover !== cover) {
+            song.cover = cover;
             changed = true;
         }
+
+        if (needsMetadata) {
+            changed = true;
+        }
+
+        data.songs[i] = song;
     }
 
     if (changed) {
-        data.songs = songs;
-        fs.writeFileSync(playlistPath, JSON.stringify(data, null, 2));
+        fs.writeFileSync(playlistPath, JSON.stringify(data, null, 2) + '\n');
         console.log(`Updated ${playlistPath}`);
-        return true;
     }
-    return false;
+
+    return data;
 }
 
 async function main() {
-    if (!fs.existsSync(MANIFEST_FILE)) {
-        console.log('No music manifest found. Skipping.');
-        return;
+    if (!fs.existsSync(MUSIC_DIR)) {
+        throw new Error(`Music folder not found: ${MUSIC_DIR}`);
     }
 
-    const manifest = JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8'));
-    const playlists = manifest.playlists || [];
+    // Find every JSON playlist directly inside the music folder.
+    // manifest.json itself is excluded.
+    const playlistFiles = fs.readdirSync(MUSIC_DIR)
+        .filter((filename) =>
+            filename.toLowerCase().endsWith('.json') &&
+            filename.toLowerCase() !== 'manifest.json' &&
+            fs.statSync(path.join(MUSIC_DIR, filename)).isFile()
+        )
+        .sort((a, b) => a.localeCompare(b));
 
-    for (const playlist of playlists) {
-        const playlistPath = path.join(MUSIC_DIR, playlist.file);
-        if (fs.existsSync(playlistPath)) {
-            await processPlaylist(playlistPath);
-        }
+    const playlists = [];
+
+    for (const filename of playlistFiles) {
+        const playlistPath = path.join(MUSIC_DIR, filename);
+        const data = await processPlaylist(playlistPath);
+
+        if (!data) continue;
+
+        const firstSong = Array.isArray(data.songs)
+            ? data.songs.find((song) => getSongUrl(song))
+            : null;
+
+        const firstSongUrl = getSongUrl(firstSong);
+        const cover = firstSongUrl ? coverUrlFromSongUrl(firstSongUrl) : '';
+
+        playlists.push({
+            name: getPlaylistName(data, filename),
+            file: filename,
+            cover
+        });
     }
+
+    const manifest = { playlists };
+    const manifestContent = JSON.stringify(manifest, null, 2) + '\n';
+
+    const currentManifest = fs.existsSync(MANIFEST_FILE)
+        ? fs.readFileSync(MANIFEST_FILE, 'utf8')
+        : '';
+
+    if (currentManifest !== manifestContent) {
+        fs.writeFileSync(MANIFEST_FILE, manifestContent);
+        console.log(`Created/updated ${MANIFEST_FILE}`);
+    } else {
+        console.log('Manifest is already up to date.');
+    }
+
+    console.log(`Found ${playlists.length} playlist(s).`);
 }
 
-main().catch(console.error);
+main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});
