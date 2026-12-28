@@ -36,7 +36,7 @@ jobs:
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add music/
+          git add music/ json/
           if ! git diff --cached --quiet; then
             git commit -m "Auto-update music metadata [skip ci]"
             git push
