@@ -1,6 +1,14 @@
 {
   "playlists": [
-    { "name": "Virtual Singers", "file": "vocaloid.json" },
-    { "name": "Zelda: btw OST", "file": "botw.json" }
+    {
+      "name": "Zelda: botw OST",
+      "file": "botw.json",
+      "cover": "https://raw.githubusercontent.com/loserbadbakht-wq/umm/main/Folder2/035Io9PL5tg6.png"
+    },
+    {
+      "name": "Virtual Singers",
+      "file": "vocaloid.json",
+      "cover": "https://raw.githubusercontent.com/loserbadbakht-wq/umm/main/Folder1/0lBm896FlqsS.png"
+    }
   ]
 }
