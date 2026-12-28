@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'music/**'
+      - 'json/**'
 
 permissions:
   contents: write
