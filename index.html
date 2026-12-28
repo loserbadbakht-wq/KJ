@@ -141,15 +141,36 @@
         }
         .music-track-list-btn.open { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
 
+        /* Track menu lives OUTSIDE the music panel now (direct child of body).
+           It's position:fixed and placed by JS relative to the track-list button,
+           so the music panel never scrolls to accommodate it — only this menu scrolls. */
         .music-track-menu {
-            position: absolute; top: calc(100% + 4px); right: 0; width: 100%;
-            background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
-            box-shadow: var(--shadow); padding: 4px; z-index: 50; max-height: 240px; overflow-y: auto;
-            opacity: 0; visibility: hidden; transform: translateY(-4px) scale(0.98);
-            transform-origin: top right; transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 300px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow);
+            padding: 4px;
+            z-index: 200;
+            max-height: 300px;
+            overflow-y: auto;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-4px) scale(0.98);
+            transform-origin: top right;
+            transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
             pointer-events: none;
         }
-        .music-track-menu.open { opacity: 1; visibility: visible; transform: translateY(0) scale(1); transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0s; pointer-events: auto; }
+        .music-track-menu.open {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0) scale(1);
+            transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0s;
+            pointer-events: auto;
+        }
         .music-track-menu::-webkit-scrollbar { width: 4px; }
         .music-track-menu::-webkit-scrollbar-thumb { background: var(--border-hover); border-radius: 20px; }
 
@@ -437,7 +458,6 @@
                 <button class="music-track-list-btn" id="musicTrackListBtn" type="button" title="Select song">
                     <i class="fas fa-list-ul"></i>
                 </button>
-                <div class="music-track-menu" id="musicTrackMenu"></div>
             </div>
             <div class="music-controls">
                 <button class="music-ctrl" id="musicShuffleBtn" type="button" title="Shuffle">
@@ -530,6 +550,10 @@
         </main>
     </div>
 
+    <!-- Track menu lives OUTSIDE the music panel (direct child of body).
+         position: fixed + JS placement → the panel never needs to scroll to show it. -->
+    <div class="music-track-menu" id="musicTrackMenu"></div>
+
     <script>
         (function() {
             'use strict';
@@ -582,7 +606,7 @@
             const musicCover = document.getElementById('musicCover');
             const musicTitle = document.getElementById('musicTitle');
             const musicArtist = document.getElementById('musicArtist');
-            
+
             const musicTrackListBtn = document.getElementById('musicTrackListBtn');
             const musicTrackMenu = document.getElementById('musicTrackMenu');
 
@@ -914,6 +938,22 @@
                 musicTrackListBtn.classList.remove('open');
             }
 
+            // Position the track menu (fixed, in body) right under the track-list button.
+            function positionTrackMenu() {
+                const rect = musicTrackListBtn.getBoundingClientRect();
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+                const menuWidth = Math.min(320, vw - 24);
+                const rightOffset = Math.max(8, vw - rect.right);
+                const spaceBelow = vh - rect.bottom - 12;
+                const menuMaxH = Math.max(120, Math.min(300, spaceBelow));
+
+                musicTrackMenu.style.width = menuWidth + 'px';
+                musicTrackMenu.style.right = rightOffset + 'px';
+                musicTrackMenu.style.top = (rect.bottom + 4) + 'px';
+                musicTrackMenu.style.maxHeight = menuMaxH + 'px';
+            }
+
             musicPlaylistTrigger.addEventListener('click', function(e) {
                 e.stopPropagation();
                 if (musicPlaylistTrigger.disabled) return;
@@ -935,6 +975,7 @@
                     if (!currentPlaylist || currentPlaylist.songs.length === 0) {
                         musicTrackMenu.innerHTML = '<div class="music-playlist-empty">No songs available</div>';
                     }
+                    positionTrackMenu();
                     musicTrackMenu.classList.add('open');
                     musicTrackListBtn.classList.add('open');
                 }
@@ -942,7 +983,12 @@
 
             document.addEventListener('click', function(e) {
                 if (!quizPicker.contains(e.target)) { cancelClose(); closePicker(); }
-                if (!musicPanel.contains(e.target) && !musicBtn.contains(e.target)) {
+
+                const inMusicPanel = musicPanel.contains(e.target);
+                const inMusicBtn = musicBtn.contains(e.target);
+                const inTrackMenu = musicTrackMenu.contains(e.target);
+
+                if (!inMusicPanel && !inMusicBtn && !inTrackMenu) {
                     musicPanel.classList.remove('open');
                     closePlaylistMenu();
                     closeTrackMenu();
@@ -950,7 +996,7 @@
                 if (!musicPlaylistSelector.contains(e.target)) {
                     closePlaylistMenu();
                 }
-                if (!musicTrackListBtn.contains(e.target) && !musicTrackMenu.contains(e.target)) {
+                if (!musicTrackListBtn.contains(e.target) && !inTrackMenu) {
                     closeTrackMenu();
                 }
             });
@@ -963,6 +1009,18 @@
                     closeTrackMenu();
                 }
             });
+
+            // Keep the fixed track menu glued to the button on viewport changes;
+            // close it on any unrelated scroll (its own internal scroll is allowed).
+            window.addEventListener('resize', function() {
+                if (musicTrackMenu.classList.contains('open')) positionTrackMenu();
+            });
+            window.addEventListener('scroll', function(e) {
+                if (!musicTrackMenu.classList.contains('open')) return;
+                const t = e.target;
+                if (t && t.nodeType === 1 && musicTrackMenu.contains(t)) return;
+                closeTrackMenu();
+            }, true);
 
             function applyLanguageFont(language) {
                 const lang = (language || '').toLowerCase().trim();
@@ -1412,11 +1470,11 @@
                     btn.type = 'button';
                     btn.className = 'music-track-item' + (isActive ? ' active' : '');
                     btn.dataset.index = i;
-                    
+
                     let coverHtml = '<i class="fas fa-music"></i>';
                     if (song.cover) coverHtml = '<img src="' + song.cover.replace(/"/g, '&quot;') + '" alt="" />';
 
-                    btn.innerHTML = 
+                    btn.innerHTML =
                         '<div class="music-track-cover">' + coverHtml + '</div>' +
                         '<div class="music-track-info">' +
                             '<div class="music-track-name">' + escapeHtml(song.title) + '</div>' +
