@@ -140,6 +140,67 @@ async function processPlaylist(playlistPath) {
     return data;
 }
 
+function writeJsonIfChanged(filePath, data) {
+    const content = JSON.stringify(data, null, 2) + '\n';
+    const current = fs.existsSync(filePath)
+        ? fs.readFileSync(filePath, 'utf8')
+        : '';
+
+    if (current !== content) {
+        fs.writeFileSync(filePath, content);
+        console.log(`Created/updated ${filePath}`);
+        return true;
+    }
+
+    console.log(`${filePath} is already up to date.`);
+    return false;
+}
+
+function generateQuestionsManifest() {
+    const JSON_DIR = path.join(__dirname, '..', 'json');
+    const JSON_MANIFEST_FILE = path.join(JSON_DIR, 'manifest.json');
+
+    if (!fs.existsSync(JSON_DIR)) {
+        console.log(`JSON folder not found; skipping: ${JSON_DIR}`);
+        return;
+    }
+
+    const jsonFiles = fs.readdirSync(JSON_DIR)
+        .filter((filename) =>
+            filename.toLowerCase().endsWith('.json') &&
+            filename.toLowerCase() !== 'manifest.json' &&
+            fs.statSync(path.join(JSON_DIR, filename)).isFile()
+        )
+        .sort((a, b) => a.localeCompare(b));
+
+    const files = [];
+
+    for (const filename of jsonFiles) {
+        const filePath = path.join(JSON_DIR, filename);
+
+        try {
+            const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+
+            const entry = { file: filename };
+
+            if (typeof data.category === 'string' && data.category.trim()) {
+                entry.category = data.category.trim();
+            }
+
+            if (typeof data.title === 'string' && data.title.trim()) {
+                entry.title = data.title.trim();
+            }
+
+            files.push(entry);
+        } catch (error) {
+            console.warn(`Skipping ${filePath}: invalid JSON (${error.message})`);
+        }
+    }
+
+    writeJsonIfChanged(JSON_MANIFEST_FILE, { files });
+    console.log(`Found ${files.length} JSON file(s) for the questions manifest.`);
+}
+
 async function main() {
     if (!fs.existsSync(MUSIC_DIR)) {
         throw new Error(`Music folder not found: ${MUSIC_DIR}`);
@@ -177,21 +238,11 @@ async function main() {
         });
     }
 
-    const manifest = { playlists };
-    const manifestContent = JSON.stringify(manifest, null, 2) + '\n';
+    writeJsonIfChanged(MANIFEST_FILE, { playlists });
+    console.log(`Found ${playlists.length} music playlist(s).`);
 
-    const currentManifest = fs.existsSync(MANIFEST_FILE)
-        ? fs.readFileSync(MANIFEST_FILE, 'utf8')
-        : '';
-
-    if (currentManifest !== manifestContent) {
-        fs.writeFileSync(MANIFEST_FILE, manifestContent);
-        console.log(`Created/updated ${MANIFEST_FILE}`);
-    } else {
-        console.log('Manifest is already up to date.');
-    }
-
-    console.log(`Found ${playlists.length} playlist(s).`);
+    // Also generate /json/manifest.json from all question JSON files.
+    generateQuestionsManifest();
 }
 
 main().catch((error) => {
