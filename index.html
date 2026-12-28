@@ -126,13 +126,13 @@
 
         /* ─── SONG SECTION ─── */
         .music-song { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
-
+        
         .music-now-playing { display: flex; align-items: center; gap: 12px; min-height: 56px; position: relative; z-index: 20; }
         .music-cover { width: 56px; height: 56px; border-radius: var(--radius-sm); background: var(--bg-input); object-fit: cover; flex-shrink: 0; border: 1px solid var(--border); display: block; }
         .music-info { flex: 1; min-width: 0; }
         .music-title { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
         .music-artist { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
+        
         .music-track-list-btn {
             width: 26px; height: 26px; border-radius: 50%; background: transparent;
             border: 1px solid var(--border); color: var(--text-muted); cursor: pointer;
@@ -166,11 +166,11 @@
         }
         .music-track-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .music-track-item.active .music-track-cover { border-color: rgba(0, 212, 255, 0.4); }
-
+        
         .music-track-info { flex: 1; min-width: 0; }
         .music-track-name { font-size: 12px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
         .music-track-artist { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
+        
         .music-track-item.active .music-track-name { color: var(--primary); font-weight: 600; }
         .music-track-item.active .music-track-artist { color: var(--primary-hover); }
 
@@ -582,7 +582,7 @@
             const musicCover = document.getElementById('musicCover');
             const musicTitle = document.getElementById('musicTitle');
             const musicArtist = document.getElementById('musicArtist');
-
+            
             const musicTrackListBtn = document.getElementById('musicTrackListBtn');
             const musicTrackMenu = document.getElementById('musicTrackMenu');
 
@@ -633,11 +633,6 @@
             }
             function escapeHtml(str) {
                 return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-            }
-            function encodeUrl(url) {
-                if (typeof url !== 'string') return url;
-                if (/^https?:\/\//i.test(url)) return url.replace(/,/g, '%2C');
-                return url;
             }
             function setFeedback(iconClass, message, type) {
                 feedbackEl.classList.remove('correct', 'wrong', 'done');
@@ -721,8 +716,16 @@
                     Object.keys(manifest.categories).forEach(function(cat) {
                         const list = manifest.categories[cat];
                         if (!Array.isArray(list)) return;
-                        list.forEach(function(fname) {
-                            if (typeof fname === 'string' && fname.trim()) out.push({ file: fname.trim(), category: cat });
+                        list.forEach(function(item) {
+                            if (typeof item === 'string') {
+                                if (item.trim()) out.push({ file: item.trim(), category: cat, title: '' });
+                            } else if (item && typeof item.file === 'string' && item.file.trim()) {
+                                out.push({
+                                    file: item.file.trim(),
+                                    category: cat,
+                                    title: (typeof item.title === 'string') ? item.title.trim() : ''
+                                });
+                            }
                         });
                     });
                     return out;
@@ -730,40 +733,54 @@
                 if (manifest && Array.isArray(manifest.files)) {
                     manifest.files.forEach(function(entry) {
                         if (typeof entry === 'string') {
-                            if (entry.trim()) out.push({ file: entry.trim(), category: '' });
+                            if (entry.trim()) out.push({ file: entry.trim(), category: '', title: '' });
                         } else if (entry && typeof entry.file === 'string' && entry.file.trim()) {
-                            out.push({ file: entry.file.trim(), category: (typeof entry.category === 'string') ? entry.category.trim() : '' });
+                            out.push({
+                                file: entry.file.trim(),
+                                category: (typeof entry.category === 'string') ? entry.category.trim() : '',
+                                title: (typeof entry.title === 'string') ? entry.title.trim() : ''
+                            });
                         }
                     });
                 }
                 return out;
             }
 
-            async function preloadAllQuizzes(entries) {
-                await Promise.all(entries.map(async function(entry) {
-                    const filename = entry.file;
-                    try {
-                        const res = await fetch(JSON_DIR + filename, { cache: 'no-store' });
-                        if (!res.ok) throw new Error('HTTP ' + res.status);
-                        const data = await res.json();
-                        const title = (data && typeof data.title === 'string' && data.title.trim()) ? data.title.trim() : filename.replace(/\.json$/i, '');
-                        QUIZ_CACHE[filename] = { data: data, title: title, error: null };
-                    } catch (err) {
-                        QUIZ_CACHE[filename] = { data: null, title: filename.replace(/\.json$/i, ''), error: err.message || 'Failed to load' };
-                    }
-                }));
-            }
+            // Build tree using manifest data only (title/category/file are the source of truth).
             function buildQuizTree(entries) {
                 QUIZ_TREE = {};
                 HAS_CATEGORIES = false;
                 entries.forEach(function(entry) {
                     const info = QUIZ_CACHE[entry.file] || {};
-                    const title = info.title || entry.file.replace(/\.json$/i, '');
+                    const title = (entry.title && entry.title.trim())
+                        ? entry.title.trim()
+                        : entry.file.replace(/\.json$/i, '');
                     const cat = (entry.category || '').trim() || 'Uncategorized';
                     if (entry.category && entry.category.trim()) HAS_CATEGORIES = true;
                     if (!QUIZ_TREE[cat]) QUIZ_TREE[cat] = [];
                     QUIZ_TREE[cat].push({ file: entry.file, title: title, error: info.error || null });
                 });
+            }
+
+            // Update a single quiz title in the rendered picker (safe no-op if not rendered).
+            function updatePickerEntryTitle(filename, title, error) {
+                const nodes = quizzesCol.querySelectorAll('.quiz-picker-quiz');
+                nodes.forEach(function(el) {
+                    if (el.dataset.file !== filename) return;
+                    const t = el.querySelector('.quiz-title');
+                    if (t) t.textContent = title;
+                    el.classList.toggle('has-error', !!error);
+                });
+            }
+            function applyQuizTitle(filename, title, error) {
+                for (const cat in QUIZ_TREE) {
+                    const entry = QUIZ_TREE[cat].find(function(q) { return q.file === filename; });
+                    if (entry) {
+                        if (title) entry.title = title;
+                        entry.error = error || null;
+                        return;
+                    }
+                }
             }
 
             const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -1180,34 +1197,96 @@
                     if (QUIZ_TREE[cat].some(function(q) { return q.file === filename; })) { currentCategory = cat; break; }
                 }
                 currentFile = filename;
-                if (QUIZ_CACHE[filename] && QUIZ_CACHE[filename].data) {
-                    currentQuizTitle = QUIZ_CACHE[filename].title || filename.replace(/\.json$/i, '');
-                    loadQuestionsFromData(QUIZ_CACHE[filename].data, filename);
-                } else fetchJsonFile(filename);
+                const cached = QUIZ_CACHE[filename];
+                if (cached && cached.data) {
+                    currentQuizTitle = cached.title || filename.replace(/\.json$/i, '');
+                    loadQuestionsFromData(cached.data, filename);
+                } else {
+                    fetchJsonFile(filename);
+                }
             }
+
+            // Fetch a single quiz JSON (lazy: only when chosen).
+            // Title always comes from the manifest (QUIZ_TREE), never from data.title.
             function fetchJsonFile(filename) {
                 knowBtn.disabled = true;
                 dontKnowBtn.disabled = true;
                 statsBtn.disabled = true;
+                setFeedback('fa-hourglass-half', 'Loading ' + escapeHtml(filename) + '…', null);
+
+                let manifestTitle = filename.replace(/\.json$/i, '');
+                for (const cat in QUIZ_TREE) {
+                    const entry = QUIZ_TREE[cat].find(function(q) { return q.file === filename; });
+                    if (entry && entry.title) { manifestTitle = entry.title; break; }
+                }
+
                 fetch(JSON_DIR + filename, { cache: 'no-store' })
                     .then(function(res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
                     .then(function(data) {
-                        const title = (data && typeof data.title === 'string' && data.title.trim()) ? data.title.trim() : filename.replace(/\.json$/i, '');
-                        currentQuizTitle = title;
-                        QUIZ_CACHE[filename] = { data: data, title: title, error: null };
-                        for (const cat in QUIZ_TREE) {
-                            const entry = QUIZ_TREE[cat].find(function(q) { return q.file === filename; });
-                            if (entry) { entry.title = title; entry.error = null; break; }
-                        }
+                        QUIZ_CACHE[filename] = { data: data, title: manifestTitle, error: null };
+                        applyQuizTitle(filename, manifestTitle, null);
+                        updatePickerEntryTitle(filename, manifestTitle, null);
                         currentFile = filename;
+                        currentQuizTitle = manifestTitle;
                         loadQuestionsFromData(data, filename);
                     })
                     .catch(function(err) {
+                        const msg = err.message || 'Failed to load';
+                        QUIZ_CACHE[filename] = { data: null, title: manifestTitle, error: msg };
+                        applyQuizTitle(filename, manifestTitle, msg);
+                        updatePickerEntryTitle(filename, manifestTitle, msg);
                         card.classList.remove('font-vazir', 'font-jp');
                         showEmptyState('Failed to load ' + filename, true);
-                        setFeedback('fa-exclamation-circle', 'Could not load ' + filename + ': ' + err.message, 'wrong');
+                        setFeedback('fa-exclamation-circle', 'Could not load ' + filename + ': ' + msg, 'wrong');
                     });
             }
+
+            // Try loading the first quiz entry that succeeds; on success, load it.
+            // If the user has meanwhile selected another quiz, respect that choice.
+            async function loadFirstAvailableQuiz(entries) {
+                for (let i = 0; i < entries.length; i++) {
+                    const filename = entries[i].file;
+                    const manifestTitle = (entries[i].title && entries[i].title.trim())
+                        ? entries[i].title.trim()
+                        : filename.replace(/\.json$/i, '');
+                    try {
+                        const res = await fetch(JSON_DIR + filename, { cache: 'no-store' });
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        const data = await res.json();
+
+                        // User already picked another quiz — cache this one but don't override
+                        if (currentFile && currentFile !== filename) {
+                            QUIZ_CACHE[filename] = { data: data, title: manifestTitle, error: null };
+                            applyQuizTitle(filename, manifestTitle, null);
+                            updatePickerEntryTitle(filename, manifestTitle, null);
+                            return true;
+                        }
+
+                        QUIZ_CACHE[filename] = { data: data, title: manifestTitle, error: null };
+                        applyQuizTitle(filename, manifestTitle, null);
+                        updatePickerEntryTitle(filename, manifestTitle, null);
+
+                        currentFile = filename;
+                        currentQuizTitle = manifestTitle;
+                        for (const cat in QUIZ_TREE) {
+                            if (QUIZ_TREE[cat].some(function(q) { return q.file === filename; })) {
+                                currentCategory = cat;
+                                break;
+                            }
+                        }
+                        loadQuestionsFromData(data, filename);
+                        return true;
+                    } catch (err) {
+                        const msg = err.message || 'Failed to load';
+                        QUIZ_CACHE[filename] = { data: null, title: manifestTitle, error: msg };
+                        applyQuizTitle(filename, manifestTitle, msg);
+                        updatePickerEntryTitle(filename, manifestTitle, msg);
+                    }
+                }
+                return false;
+            }
+
+            // Startup flow: manifest → build tree → render picker → fetch FIRST quiz JSON only.
             async function loadManifestAndFirstQuiz() {
                 QUIZ_CACHE = {}; QUIZ_TREE = {}; HAS_CATEGORIES = false;
                 currentFile = ''; currentCategory = ''; currentLanguage = ''; currentQuizTitle = '';
@@ -1219,16 +1298,12 @@
                     const manifest = await res.json();
                     const entries = normalizeManifest(manifest);
                     if (entries.length === 0) throw new Error('manifest.json must contain a non-empty "files" array.');
-                    renderPickerLoading('Loading quizzes…');
-                    await preloadAllQuizzes(entries);
+
                     buildQuizTree(entries);
                     renderPickerInitial();
-                    const firstGood = entries.find(function(e) { return QUIZ_CACHE[e.file] && QUIZ_CACHE[e.file].data; });
-                    if (firstGood) {
-                        currentFile = firstGood.file;
-                        currentQuizTitle = QUIZ_CACHE[firstGood.file].title || firstGood.file.replace(/\.json$/i, '');
-                        loadQuestionsFromData(QUIZ_CACHE[firstGood.file].data, firstGood.file);
-                    } else {
+
+                    const loaded = await loadFirstAvailableQuiz(entries);
+                    if (!loaded) {
                         showEmptyState('No quizzes could be loaded', true);
                         setFeedback('fa-exclamation-circle', 'All quiz files failed to load.', 'wrong');
                     }
@@ -1269,7 +1344,7 @@
                 musicTitle.textContent = song.title;
                 musicArtist.textContent = song.artist;
                 if (song.cover) {
-                    musicCover.src = encodeUrl(song.cover);
+                    musicCover.src = song.cover;
                     musicCover.style.display = '';
                 } else {
                     musicCover.removeAttribute('src');
@@ -1286,6 +1361,7 @@
                 musicPlaylistTriggerName.textContent = p.name || p.file.replace(/\.json$/i, '');
             }
 
+            // Playlist covers now come straight from the manifest (p.cover).
             function renderPlaylistMenu() {
                 if (MUSIC_PLAYLISTS.length === 0) {
                     musicPlaylistMenu.innerHTML = '<div class="music-playlist-empty">No playlists available</div>';
@@ -1299,7 +1375,7 @@
                     const isActive = i === currentPlaylistIndex;
                     const name = p.name || p.file.replace(/\.json$/i, '');
                     let coverHtml = '<i class="fas fa-music"></i>';
-                    if (p._cover) coverHtml = '<img src="' + escapeHtml(encodeUrl(p._cover)) + '" alt="" />';
+                    if (p.cover) coverHtml = '<img src="' + p.cover.replace(/"/g, '&quot;') + '" alt="" />';
                     html +=
                         '<button type="button" class="music-playlist-item' + (isActive ? ' active' : '') + '" data-index="' + i + '">' +
                             '<div class="music-playlist-cover" id="playlistCover_' + i + '">' + coverHtml + '</div>' +
@@ -1323,26 +1399,6 @@
                 musicPlaylistTrigger.disabled = false;
             }
 
-            async function fetchPlaylistCover(index) {
-                const p = MUSIC_PLAYLISTS[index];
-                if (!p) return null;
-                if (p._cover !== undefined) return p._cover;
-
-                try {
-                    const res = await fetch(MUSIC_DIR + p.file, { cache: 'no-store' });
-                    if (!res.ok) throw new Error('HTTP ' + res.status);
-                    const data = await res.json();
-                    const raw = Array.isArray(data) ? data : (data.songs || []);
-                    const songs = raw.map(normalizeSong).filter(Boolean);
-                    if (songs.length === 0) { p._cover = null; return null; }
-                    p._cover = songs[0].cover || null;
-                    return p._cover;
-                } catch (e) {
-                    p._cover = null;
-                    return null;
-                }
-            }
-
             async function renderTrackMenu() {
                 musicTrackMenu.innerHTML = '';
                 if (!currentPlaylist || currentPlaylist.songs.length === 0) {
@@ -1356,11 +1412,11 @@
                     btn.type = 'button';
                     btn.className = 'music-track-item' + (isActive ? ' active' : '');
                     btn.dataset.index = i;
-
+                    
                     let coverHtml = '<i class="fas fa-music"></i>';
-                    if (song.cover) coverHtml = '<img src="' + escapeHtml(encodeUrl(song.cover)) + '" alt="" />';
+                    if (song.cover) coverHtml = '<img src="' + song.cover.replace(/"/g, '&quot;') + '" alt="" />';
 
-                    btn.innerHTML =
+                    btn.innerHTML = 
                         '<div class="music-track-cover">' + coverHtml + '</div>' +
                         '<div class="music-track-info">' +
                             '<div class="music-track-name">' + escapeHtml(song.title) + '</div>' +
@@ -1389,25 +1445,8 @@
                     musicAudioEl = null;
                     return null;
                 }
-
-                // 关键修复：不把 URL 放在 <audio> 的 src 属性上（Video.js v10
-                // 会把 src 中的逗号当作多源分隔符）。改用 <source> 子元素。
-                const audioEl = document.createElement('audio');
-                audioEl.setAttribute('preload', 'metadata');
-
-                const sourceEl = document.createElement('source');
-                sourceEl.setAttribute('src', encodeUrl(url));
-                audioEl.appendChild(sourceEl);
-
-                const skinEl = document.createElement('audio-skin');
-                skinEl.appendChild(audioEl);
-
-                const playerEl = document.createElement('audio-player');
-                playerEl.appendChild(skinEl);
-
-                musicPlayerSlot.innerHTML = '';
-                musicPlayerSlot.appendChild(playerEl);
-
+                musicPlayerSlot.innerHTML =
+                    '<audio-player><audio-skin><audio src="' + url.replace(/"/g, '&quot;') + '" preload="metadata"></audio></audio-skin></audio-player>';
                 musicAudioEl = musicPlayerSlot.querySelector('audio');
                 if (!musicAudioEl) return null;
 
@@ -1425,28 +1464,31 @@
                 return musicAudioEl;
             }
 
+            // Music manifest now provides `cover` per playlist directly.
+            // Only the FIRST playlist JSON is fetched at startup; the rest load on selection.
             async function loadMusicManifest() {
                 try {
                     const res = await fetch(MUSIC_MANIFEST_URL, { cache: 'no-store' });
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     const data = await res.json();
-                    const playlists = Array.isArray(data) ? data : (data.playlists || []);
-                    MUSIC_PLAYLISTS = playlists.filter(function(p) { return p && typeof p.file === 'string' && p.file.trim(); });
+                    const rawList = Array.isArray(data) ? data : (data.playlists || []);
+
+                    MUSIC_PLAYLISTS = rawList.filter(function(p) {
+                        return p && typeof p.file === 'string' && p.file.trim();
+                    }).map(function(p) {
+                        const file = p.file.trim();
+                        return {
+                            file: file,
+                            name: (typeof p.name === 'string' && p.name.trim())
+                                ? p.name.trim()
+                                : file.replace(/\.json$/i, ''),
+                            cover: (typeof p.cover === 'string') ? p.cover.trim() : ''
+                        };
+                    });
+
                     if (MUSIC_PLAYLISTS.length === 0) throw new Error('No playlists in manifest');
 
                     renderPlaylistMenu();
-
-                    // Pre-fetch covers for all playlists
-                    for (let i = 0; i < MUSIC_PLAYLISTS.length; i++) {
-                        fetchPlaylistCover(i).then(function(cover) {
-                            if (!cover) return;
-                            const coverEl = document.getElementById('playlistCover_' + i);
-                            if (coverEl && !coverEl.querySelector('img')) {
-                                coverEl.innerHTML = '<img src="' + escapeHtml(encodeUrl(cover)) + '" alt="" />';
-                            }
-                        });
-                    }
-
                     await selectPlaylist(0);
                 } catch (err) {
                     console.warn('Music manifest failed:', err);
@@ -1502,7 +1544,6 @@
                     try { await musicAudioEl.play(); } catch (e) {}
                 }
 
-                // Update menu highlight
                 musicTrackMenu.querySelectorAll('.music-track-item').forEach(function(el, i) {
                     el.classList.toggle('active', i === currentTrackIndex);
                 });
@@ -1580,4 +1621,4 @@
     </script>
 
 </body>
-    </html>
+</html>
