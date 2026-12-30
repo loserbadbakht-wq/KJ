@@ -27,7 +27,13 @@
     },
     {
       "file": "mani12p1.json",
+      "category": "Arabic",
       "title": "واژگان عربی ۱۲ پارت ۱"
+    },
+    {
+      "file": "mani12p2.json",
+      "category": "Arabic",
+      "title": "واژگان عربی ۱۲ پارت ۲"
     },
     {
       "file": "numbers.json",
