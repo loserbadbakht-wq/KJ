@@ -1,0 +1,75 @@
+{
+  "language": "ar",
+  "category": "Arabic",
+  "title": "اسم مبالغه و اسم شغل و ابزار",
+  "questions": [
+    {
+      "question": "عَلّامة",
+      "answer": "بسیار دانا"
+    },
+    {
+      "question": "غَفّار",
+      "answer": "بسیار آمرزنده"
+    },
+    {
+      "question": "فَهّامة",
+      "answer": "بسیار فهمیده"
+    },
+    {
+      "question": "کَذّاب",
+      "answer": "بسیار دروغگو"
+    },
+    {
+      "question": "صَبّار",
+      "answer": "بسیار بردبار"
+    },
+    {
+      "question": "رَزّاق",
+      "answer": "بسیار روزی‌دهنده"
+    },
+    {
+      "question": "خَلّاق",
+      "answer": "بسیار آفریننده"
+    },
+    {
+      "question": "خَبّاز",
+      "answer": "نانوا"
+    },
+    {
+      "question": "حَدّاد",
+      "answer": "آهنگر"
+    },
+    {
+      "question": "خَیّاط",
+      "answer": "دوزنده، خیاط"
+    },
+    {
+      "question": "نَجّار",
+      "answer": "نجار"
+    },
+    {
+      "question": "فَتّاحة",
+      "answer": "در بازکن"
+    },
+    {
+      "question": "نَظّارة",
+      "answer": "عینک"
+    },
+    {
+      "question": "سَیّارة",
+      "answer": "خودرو"
+    },
+    {
+      "question": "سَمّاعة",
+      "answer": "گوشی تلفن، بلندگو"
+    },
+    {
+      "question": "جَوّال",
+      "answer": "تلفن همراه"
+    },
+    {
+      "question": "غَسّالة",
+      "answer": "ماشین لباس‌شویی"
+    }
+  ]
+}
