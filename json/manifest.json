@@ -54,6 +54,11 @@
       "file": "questions.json",
       "category": "Arabic",
       "title": "Arabic Vocabulary Quiz"
+    },
+    {
+      "file": "tafzil.json",
+      "category": "Arabic",
+      "title": "اسم تفضیل"
     }
   ]
 }
